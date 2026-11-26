@@ -1,0 +1,5 @@
+{
+  "apiVersion": "v26.0",
+  "days": 60,
+  "purchaseAction": "offsite_conversion.fb_pixel_purchase"
+}

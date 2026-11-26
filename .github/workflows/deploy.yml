@@ -1,0 +1,65 @@
+name: Actualizar datos
+
+# Trae los datos de Meta, los cifra y publica el tablero en GitHub Pages.
+# Corre cada 15 minutos, en cada push a main y a mano (o desde el botón "Actualizar ahora").
+#
+# Requiere: Settings → Pages → Source = "GitHub Actions"
+#           Secrets: META_TOKEN, META_ACCOUNTS y DASHBOARD_PASSWORD
+
+on:
+  push:
+    branches:
+      - main
+  schedule:
+    # Corrido de la hora en punto, que es cuando GitHub más demora los crons.
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: 'pages'
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # Si falla (por ejemplo, token vencido) el workflow sale en rojo y no se publica nada:
+      # queda online la última versión buena.
+      - name: Traer datos de Meta y cifrarlos
+        run: node scripts/fetch.mjs
+        env:
+          META_TOKEN: ${{ secrets.META_TOKEN }}
+          META_ACCOUNTS: ${{ secrets.META_ACCOUNTS }}
+          DASHBOARD_PASSWORD: ${{ secrets.DASHBOARD_PASSWORD }}
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
