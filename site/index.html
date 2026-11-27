@@ -106,6 +106,35 @@
   .events div { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; border-bottom: 1px dashed var(--grid); break-inside: avoid; font-variant-numeric: tabular-nums; }
   .events code { color: var(--ink-2); }
 
+  /* Resumen y explorador por día */
+  .resumen { margin-bottom: 16px; }
+  .res-lead { font-size: 17px !important; font-weight: 700; line-height: 1.4; }
+  .res-lead b { color: var(--brand); }
+  .res-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin-top: 12px; }
+  .res-card { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+  .res-card h3 { margin: 0; font-size: 15px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .res-card .big { font-size: 28px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+  .res-card .big small { font-size: 13px; font-weight: 600; color: var(--ink-2); margin-left: 4px; }
+  .res-card dl { display: grid; grid-template-columns: 1fr auto; margin: 0; gap: 3px 12px; font-size: 14px; }
+  .res-card dt { color: var(--ink-2); }
+  .res-card dd { margin: 0; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+  .res-card .hoy { background: #FCF3EA; border-radius: 8px; padding: 6px 10px; font-size: 13px; color: var(--ink-2); }
+  .res-card .hoy b { color: var(--ink); }
+  .res-card .valor { background: #EAF2EF; border-radius: 8px; padding: 6px 10px; font-size: 13px; color: #2F5C51; }
+  .pill { font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #DDEFE7; color: #1F5E44; white-space: nowrap; }
+  .pill.down { background: #FBEAE8; color: #7A2A23; }
+  .pill.flat { background: #ECE7DF; color: var(--ink-2); }
+  .day-nav { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0 4px; }
+  .day-arrow { width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line); background: #fff; cursor: pointer; font-size: 20px; line-height: 1; }
+  .day-arrow:disabled { opacity: .35; cursor: default; }
+  #dayInput { padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; }
+  .day-name { font-weight: 800; font-size: 16px; margin-left: 4px; }
+  .day-slider { width: 100%; accent-color: var(--brand); margin: 6px 0 0; }
+  .day-range { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+  .day-sub { font-size: 14px; margin: 16px 0 6px; }
+  .chart .bar.sel { fill: var(--ink); }
+  .chart svg rect[data-i] { cursor: pointer; }
+
   /* Ajustes */
   dialog { border: 0; border-radius: var(--radius); padding: 24px; max-width: 460px; width: calc(100% - 40px); box-shadow: 0 12px 40px rgba(31,42,68,.2); }
   dialog::backdrop { background: rgba(31,42,68,.35); }
@@ -150,8 +179,14 @@
     </div>
   </header>
 
+  <section class="card resumen" id="resumen">
+    <h2 class="res-lead" id="resLead"></h2>
+    <div class="sub">Lo de hoy se va completando durante el día: Meta tarda un rato en sumar cada conversión y a veces recién aparece a la mañana siguiente.</div>
+    <div class="res-grid" id="resGrid"></div>
+  </section>
+
   <div class="filters">
-    <div class="seg" id="marketSeg" role="group" aria-label="País"></div>
+    <div class="seg" id="marketSeg" role="group" aria-label="Grupo"></div>
     <div class="seg" id="rangeSeg" role="group" aria-label="Período"></div>
     <span class="range-label" id="rangeLabel"></span>
   </div>
@@ -163,6 +198,22 @@
   <section class="grid2">
     <div class="card chart"><h2>Inversión por día</h2><div class="sub" id="spendSub"></div><div id="chartSpend"></div></div>
     <div class="card chart"><h2>Conversiones por día</h2><div class="sub" id="convSub"></div><div id="chartConv"></div></div>
+  </section>
+
+  <section class="card" id="diaSec" style="margin-bottom:16px">
+    <h2>Explorar un día</h2>
+    <div class="sub">Tocá una barra de cualquier gráfico, usá las flechas, el calendario o la barra deslizable. Hay hasta 90 días.</div>
+    <div class="day-nav">
+      <button type="button" class="day-arrow" id="dayPrev" aria-label="Día anterior">‹</button>
+      <input type="date" id="dayInput" aria-label="Elegir una fecha">
+      <button type="button" class="day-arrow" id="dayNext" aria-label="Día siguiente">›</button>
+      <span class="day-name" id="dayName"></span>
+    </div>
+    <input type="range" class="day-slider" id="daySlider" aria-label="Recorrer los días">
+    <div class="day-range"><span id="dayFrom"></span><span id="dayTo"></span></div>
+    <div class="res-grid" id="dayCards"></div>
+    <h3 class="day-sub">El mes alrededor de ese día · <span id="dayMarket"></span></h3>
+    <div class="chart" id="chartDay"></div>
   </section>
 
   <section class="card" style="margin-bottom:16px">
@@ -260,6 +311,7 @@
     market: store.get('pk_market') || null,
     range: store.get('pk_range') || '7',
     level: 'campaign',
+    day: null,
     sort: { key: 's', asc: false },
     cutoff: store.get('pk_cutoff') || null,
   };
@@ -293,22 +345,111 @@
   const pct = (v) => v == null || !isFinite(v) ? '—' : `${nf2.format(v * 100)}%`;
 
   // ---------- agregación ----------
-  const mkAgg = () => ({ s: 0, i: 0, c: 0, lc: 0, p: 0 });
+  // ss = inversión solo en campañas de ventas: el costo por conversión no cuenta la plata de
+  // campañas de alcance o interacción. Si un anuncio no trae objetivo (datos viejos), cuenta como de ventas.
+  const mkAgg = () => ({ s: 0, ss: 0, i: 0, c: 0, lc: 0, p: 0 });
+  const isSales = (adId) => { const ob = DATA.ads[adId]?.ob; return !ob || ob === 'OUTCOME_SALES'; };
   function add(agg, row) {
     agg.s += row.s; agg.i += row.i; agg.c += row.c; agg.lc += row.lc; agg.p += row.a[DATA.purchaseAction] || 0;
+    if (isSales(row.ad)) agg.ss += row.s;
     return agg;
   }
-  const cpt = (a) => (a.p ? a.s / a.p : null);
+  const cpt = (a) => (a.p && a.ss ? a.ss / a.p : null);
   const ctr = (a) => (a.i ? a.lc / a.i : null);
 
-  function marketCtx() {
-    const accs = DATA.accounts.filter((a) => a.market === state.market && !a.error);
+  function marketCtx(market = state.market) {
+    const accs = DATA.accounts.filter((a) => a.market === market && !a.error);
     const ids = new Set(accs.map((a) => a.id));
     const rows = DATA.rows.filter((r) => ids.has(DATA.ads[r.ad]?.acc));
     const today = accs.map((a) => a.until).sort().pop() || new Date().toISOString().slice(0, 10);
     const currency = accs[0]?.currency || 'XXX';
     return { accs, rows, today, currency };
   }
+
+  // Suma de filas por día de un grupo: { 'YYYY-MM-DD': agg }
+  function byDayOf(ctx) {
+    const out = {};
+    for (const r of ctx.rows) add(out[r.d] ??= mkAgg(), r);
+    return out;
+  }
+  const sumDays = (byDay, from, to) => {
+    const a = mkAgg();
+    for (const [d, v] of Object.entries(byDay)) if (d >= from && d <= to) for (const k in a) a[k] += v[k];
+    return a;
+  };
+
+  // ---------- resumen de todos los grupos ----------
+  function renderResumen() {
+    const parts = DATA.markets.map((m) => {
+      const ctx = marketCtx(m.key), byDay = byDayOf(ctx), t = ctx.today;
+      const m30 = sumDays(byDay, addDays(t, -30), addDays(t, -1));
+      const w = sumDays(byDay, addDays(t, -7), addDays(t, -1)), pw = sumDays(byDay, addDays(t, -14), addDays(t, -8));
+      const hoy = byDay[t] || mkAgg();
+      return { m, ctx, m30, w, pw, hoy };
+    });
+    const total = parts.reduce((s, x) => s + x.m30.p, 0);
+    const lead = $('resLead');
+    lead.replaceChildren();
+    const b = (txt) => { const e = document.createElement('b'); e.textContent = txt; return e; };
+    lead.append('En los últimos 30 días hubo ', b(int(total)), ' conversiones: ');
+    parts.forEach((x, i) => {
+      lead.append(b(int(x.m30.p)), ` en ${x.m.label}`);
+      lead.append(i < parts.length - 2 ? ', ' : i === parts.length - 2 ? ' y ' : '.');
+    });
+    $('resGrid').innerHTML = parts.map(({ m, ctx, m30, w, pw, hoy }) => {
+      const dif = w.p - pw.p;
+      const pill = `<span class="pill ${dif < 0 ? 'down' : dif === 0 ? 'flat' : ''}">${dif === 0 ? 'igual que la semana anterior' : (dif > 0 ? '+' : '−') + int(Math.abs(dif)) + ' vs. semana anterior'}</span>`;
+      const valor = m.valor ? m30.p * m.valor : null;
+      const ret = valor != null && m30.ss ? valor / m30.ss : null;
+      return `<div class="res-card"><h3>${esc(m.label)} ${pill}</h3>
+        <div class="big">${int(m30.p)}<small>conversiones en 30 días</small></div>
+        <dl><dt>Inversión</dt><dd>${money(m30.s, ctx.currency)}</dd>
+        <dt>Costo por conversión</dt><dd>${money(cpt(m30), ctx.currency)}</dd>
+        <dt>Últimos 7 días</dt><dd>${int(w.p)} conv.</dd></dl>
+        ${valor != null ? `<div class="valor">Valor estimado: <b>${money(valor, ctx.currency)}</b> · por cada 1 invertido volvieron <b>${ret == null ? '—' : nf2.format(ret)}</b></div>` : ''}
+        <div class="hoy">Hoy: <b>${int(hoy.p)}</b> conv. · <b>${money(hoy.s, ctx.currency)}</b> invertido</div></div>`;
+    }).join('');
+  }
+
+  // ---------- explorador por día ----------
+  function renderDia() {
+    const ctx = marketCtx();
+    const all = [...new Set(DATA.rows.map((r) => r.d))].sort();
+    if (!all.length) return;
+    const first = all[0], last = ctx.today;
+    const fechas = []; for (let d = first; d <= last; d = addDays(d, 1)) fechas.push(d);
+    if (!state.day || state.day < first || state.day > last) state.day = addDays(last, -1) >= first ? addDays(last, -1) : last;
+    const i = fechas.indexOf(state.day);
+    $('dayPrev').disabled = i <= 0; $('dayNext').disabled = i >= fechas.length - 1;
+    $('dayInput').min = first; $('dayInput').max = last;
+    if (document.activeElement !== $('dayInput')) $('dayInput').value = state.day;
+    const sl = $('daySlider'); sl.min = 0; sl.max = fechas.length - 1; sl.step = 1; sl.value = i;
+    $('dayFrom').textContent = fmtDay(first); $('dayTo').textContent = fmtDay(last);
+    const nm = new Date(state.day + 'T12:00:00Z').toLocaleDateString(LOC, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+    $('dayName').textContent = nm.charAt(0).toUpperCase() + nm.slice(1) + (state.day === last ? ' (en curso)' : '');
+    $('dayCards').innerHTML = DATA.markets.map((m) => {
+      const c = marketCtx(m.key), a = byDayOf(c)[state.day] || mkAgg();
+      return `<div class="res-card"><h3>${esc(m.label)}</h3><div class="big">${int(a.p)}<small>conversiones</small></div>
+        <dl><dt>Inversión</dt><dd>${money(a.s, c.currency)}</dd><dt>Clics al sitio</dt><dd>${int(a.lc)}</dd>
+        <dt>Costo por conversión</dt><dd>${money(cpt(a), c.currency)}</dd></dl></div>`;
+    }).join('');
+    const label = DATA.markets.find((m) => m.key === state.market)?.label || '';
+    $('dayMarket').textContent = label;
+    // 30 días alrededor del día elegido, sin pasarse de los extremos
+    const j = Math.min(Math.max(0, i - 15), Math.max(0, fechas.length - 30));
+    const days = fechas.slice(j, j + 30);
+    const bd = byDayOf(ctx), g = (d) => bd[d] || mkAgg();
+    barChart($('chartDay'), days, days.map((d) => g(d).p), (d) => d === state.day, (v) => int(v),
+      (d) => `Inversión: ${money(g(d).s, ctx.currency)} · Clics: ${int(g(d).lc)}`, true, goDay);
+  }
+  function goDay(d) { state.day = d; renderDia(); }
+  $('dayPrev').onclick = () => { state.day = addDays(state.day, -1); renderDia(); };
+  $('dayNext').onclick = () => { state.day = addDays(state.day, 1); renderDia(); };
+  $('dayInput').onchange = (e) => { const v = e.target.value; if (v && e.target.validity.valid) goDay(v); };
+  $('daySlider').oninput = (e) => {
+    const all = [...new Set(DATA.rows.map((r) => r.d))].sort();
+    goDay(addDays(all[0], Number(e.target.value)));
+  };
 
   // ---------- render ----------
   function renderSeg(el, items, current, onPick) {
@@ -381,9 +522,11 @@
     $('spendSub').textContent = `Últimos 30 días · en ${ctx.currency}`;
     $('convSub').textContent = 'Últimos 30 días · conversiones';
     barChart($('chartSpend'), days, days.map((d) => byDay[d].s), isIn, (v) => money(v, ctx.currency),
-      (d) => `Conv.: ${int(byDay[d].p)} · Costo/conv.: ${money(cpt(byDay[d]), ctx.currency)}`);
+      (d) => `Conv.: ${int(byDay[d].p)} · Costo/conv.: ${money(cpt(byDay[d]), ctx.currency)}`, false, pickDay);
     barChart($('chartConv'), days, days.map((d) => byDay[d].p), isIn, (v) => int(v),
-      (d) => `Inversión: ${money(byDay[d].s, ctx.currency)} · Costo/conv.: ${money(cpt(byDay[d]), ctx.currency)}`, true);
+      (d) => `Inversión: ${money(byDay[d].s, ctx.currency)} · Costo/conv.: ${money(cpt(byDay[d]), ctx.currency)}`, true, pickDay);
+    renderResumen();
+    renderDia();
 
     // Nuevos vs anteriores
     if (!state.cutoff) state.cutoff = addDays(ctx.today, -7);
@@ -467,7 +610,9 @@
     if (integer) step = Math.max(1, Math.ceil(step));
     return { step, max: step * Math.max(1, Math.ceil(v / step)) };
   }
-  function barChart(el, days, vals, isIn, fmt, extra, integer) {
+  // Tocar una barra de los gráficos principales lleva ese día al explorador.
+  function pickDay(d) { state.day = d; renderDia(); $('diaSec').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  function barChart(el, days, vals, isIn, fmt, extra, integer, onPick) {
     const W = Math.max(280, el.clientWidth || 560), H = 190, padL = 62, padR = 6, padT = 8, padB = 22;
     const { step: tick, max } = niceScale(Math.max(...vals, 0), integer);
     const iw = W - padL - padR, ih = H - padT - padB;
@@ -501,6 +646,7 @@
       tip.style.top = e.clientY + 14 + 'px';
     };
     svg.onmouseleave = () => { tip.classList.add('hidden'); svg.querySelectorAll('.bar.hover').forEach((b) => b.classList.remove('hover')); };
+    if (onPick) svg.onclick = (e) => { const i = e.target.dataset?.i; if (i != null) { tip.classList.add('hidden'); onPick(days[i]); } };
   }
 
   // ---------- carga ----------

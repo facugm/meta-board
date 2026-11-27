@@ -14,13 +14,18 @@ const PASSWORD = process.env.DASHBOARD_PASSWORD;
 if (!TOKEN) { console.error('Falta META_TOKEN'); process.exit(1); }
 
 // Los grupos y sus cuentas no van en el repo (es público): vienen del secret META_ACCOUNTS,
-// un JSON { "Nombre del grupo": ["act_…", …], … }. Los nombres solo existen dentro de los datos cifrados.
+// un JSON { "Nombre del grupo": ["act_…", …], … } o, con valor estimado por conversión,
+// { "Nombre del grupo": { "cuentas": ["act_…"], "valor": 1234 }, … }. Todo eso solo existe dentro de los datos cifrados.
 // Ojo: los logs de Actions de un repo público son públicos. No se loguean nombres, IDs ni volúmenes.
 let ACCOUNTS;
 try { ACCOUNTS = JSON.parse(process.env.META_ACCOUNTS || ''); } catch {
   console.error('META_ACCOUNTS falta o no es válido.'); process.exit(1);
 }
-config.markets = Object.entries(ACCOUNTS).map(([label, accounts], i) => ({ key: `g${i + 1}`, label, accounts }));
+config.markets = Object.entries(ACCOUNTS).map(([label, v], i) => {
+  const accounts = Array.isArray(v) ? v : (v?.cuentas || []);
+  const valor = Array.isArray(v) ? null : (Number(v?.valor) || null);
+  return { key: `g${i + 1}`, label, accounts, valor };
+});
 const API = `https://graph.facebook.com/${config.apiVersion}`;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -84,7 +89,7 @@ async function fetchAccount(accountId, marketKey) {
 
   // Estado y fecha de creación de los anuncios (para "activo" y "nuevos vs anteriores").
   const adsMeta = await getAll(`${accountId}/ads`, {
-    fields: 'id,effective_status,created_time',
+    fields: 'id,effective_status,created_time,campaign{objective}',
     limit: '500',
   }).catch((e) => { console.warn(`  sin estado de anuncios (${safe(e)})`); return []; });
 
@@ -95,7 +100,7 @@ async function fetchAccount(accountId, marketKey) {
     };
   }
   for (const a of adsMeta) {
-    if (ads[a.id]) { ads[a.id].st = a.effective_status; ads[a.id].ct = a.created_time?.slice(0, 10); }
+    if (ads[a.id]) { ads[a.id].st = a.effective_status; ads[a.id].ct = a.created_time?.slice(0, 10); ads[a.id].ob = a.campaign?.objective; }
   }
 
   const rows = insights.map((r) => {
@@ -113,7 +118,7 @@ async function fetchAccount(accountId, marketKey) {
 const data = {
   generated_at: new Date().toISOString(),
   purchaseAction: config.purchaseAction,
-  markets: config.markets.map(({ key, label }) => ({ key, label })),
+  markets: config.markets.map(({ key, label, valor }) => ({ key, label, valor })),
   accounts: [], ads: {}, rows: [],
 };
 
